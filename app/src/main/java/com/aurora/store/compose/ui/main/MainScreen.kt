@@ -7,7 +7,11 @@ package com.aurora.store.compose.ui.main
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.calculateBottomPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -15,7 +19,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
@@ -23,42 +26,32 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.aurora.extensions.requiresObbDir
-import com.aurora.extensions.toast
 import com.aurora.store.MainViewModel
 import com.aurora.store.R
-import com.aurora.store.compose.composable.InsufficientStorageDialog
-import com.aurora.store.compose.composable.PermissionUpdateWarningDialog
 import com.aurora.store.compose.composable.TopAppBar
 import com.aurora.store.compose.composition.LocalNetworkStatus
 import com.aurora.store.compose.navigation.Destination
 import com.aurora.store.compose.ui.apps.AppsGamesScreen
 import com.aurora.store.compose.ui.commons.MoreSheet
 import com.aurora.store.compose.ui.commons.NetworkScreen
-import com.aurora.store.compose.ui.sheets.AppUpdateSheet
-import com.aurora.store.compose.ui.updates.UpdatesScreen
+import com.aurora.store.compose.ui.downloads.DownloadsScreen
+import com.aurora.store.compose.ui.preferences.SettingsScreen
+import com.aurora.store.compose.ui.search.SearchScreen
 import com.aurora.store.data.model.NetworkStatus
-import com.aurora.store.data.model.PermissionType
-import com.aurora.store.data.model.StorageRequirement
-import com.aurora.store.data.providers.PermissionProvider.Companion.isGranted
-import com.aurora.store.data.room.update.Update
-import com.aurora.store.util.Preferences
-import com.aurora.store.util.Preferences.PREFERENCE_UPDATES_WARN_PERMISSIONS
-import com.aurora.store.util.StorageUtil
-import com.aurora.store.viewmodel.all.UpdatesViewModel
 import com.aurora.store.viewmodel.notifications.NotificationsViewModel
 import kotlinx.coroutines.launch
 
@@ -66,21 +59,20 @@ private enum class MainTab(
     @StringRes val labelRes: Int,
     @DrawableRes val iconRes: Int
 ) {
-    APPS(R.string.title_apps, R.drawable.ic_apps),
     GAMES(R.string.title_games, R.drawable.ic_games),
-    UPDATES(R.string.title_updates, R.drawable.ic_updates)
+    APPS(R.string.title_apps, R.drawable.ic_apps),
+    SEARCH(R.string.action_search, R.drawable.ic_round_search),
+    DOWNLOADS(R.string.title_download_manager, R.drawable.ic_download_manager),
+    SETTINGS(R.string.title_settings, R.drawable.ic_menu_settings)
 }
 
 @Composable
 fun MainScreen(
     initialTab: Int = 0,
     mainViewModel: MainViewModel = hiltViewModel(),
-    updatesViewModel: UpdatesViewModel = hiltViewModel(),
     notificationsViewModel: NotificationsViewModel = hiltViewModel(),
     onNavigateTo: (Destination) -> Unit = {}
 ) {
-    val context = LocalContext.current
-    val resources = LocalResources.current
     val networkStatus = LocalNetworkStatus.current
     val updates by mainViewModel.updateHelper.updates.collectAsStateWithLifecycle(
         initialValue = null
@@ -90,53 +82,20 @@ fun MainScreen(
 
     val coroutineScope = rememberCoroutineScope()
     val pagerState = rememberPagerState(
-        initialPage = initialTab.coerceIn(
-            0,
-            MainTab.entries.size - 1
-        )
+        initialPage = MainTabs.coerceInitialTab(initialTab)
     ) {
         MainTab.entries.size
     }
 
     var showMoreSheet by remember { mutableStateOf(false) }
-    val warnPermissions = remember {
-        Preferences.getBoolean(context, PREFERENCE_UPDATES_WARN_PERMISSIONS, false)
-    }
-    var appUpdateTarget by remember { mutableStateOf<Update?>(null) }
-    var permissionWarning by remember { mutableStateOf<Update?>(null) }
-    var storageWarning by remember { mutableStateOf<StorageRequirement?>(null) }
-
-    // A blocked update never produces a download, so the effect below can't clear its marker.
-    LaunchedEffect(Unit) {
-        updatesViewModel.storageWarning.collect {
-            storageWarning = it
-        }
-    }
-
-    fun handleNavigation(destination: Destination) {
-        when (destination) {
-            is Destination.AppUpdate -> appUpdateTarget = destination.update
-            else -> onNavigateTo(destination)
-        }
-    }
-
-    fun performUpdate(update: Update) {
-        if (update.fileList.requiresObbDir() &&
-            !isGranted(context, PermissionType.STORAGE_MANAGER)
-        ) {
-            onNavigateTo(
-                Destination.PermissionRationale(setOf(PermissionType.STORAGE_MANAGER))
-            )
-        } else {
-            updatesViewModel.download(update)
-        }
-    }
-
-    fun onRequestUpdate(update: Update) {
-        if (warnPermissions && update.newPermissions.isNotEmpty()) {
-            permissionWarning = update
-        } else {
-            performUpdate(update)
+    var bottomBarVisible by remember { mutableStateOf(true) }
+    val bottomBarVisibility = remember { BottomBarVisibilityState() }
+    val bottomBarScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                bottomBarVisible = bottomBarVisibility.onScroll(available.y)
+                return Offset.Zero
+            }
         }
     }
 
@@ -155,92 +114,94 @@ fun MainScreen(
         )
     }
 
-    appUpdateTarget?.let { app ->
-        AppUpdateSheet(
-            update = app,
-            onDismiss = { appUpdateTarget = null },
-            onNavigateTo = { destination ->
-                appUpdateTarget = null
-                onNavigateTo(destination)
-            }
-        )
-    }
+    // Search, Downloads and Settings host their own Scaffold with a top bar,
+    // so the outer top bar is only shown on the Games/Apps tabs.
+    val currentTab = MainTab.entries[pagerState.currentPage]
+    val showTopBar = currentTab == MainTab.GAMES || currentTab == MainTab.APPS
 
     Scaffold(
+        modifier = Modifier.nestedScroll(bottomBarScrollConnection),
         topBar = {
-            TopAppBar(
-                title = stringResource(MainTab.entries[pagerState.currentPage].labelRes),
-                showNavigationIcon = false,
-                actions = {
-                    IconButton(onClick = { onNavigateTo(Destination.Notifications) }) {
-                        BadgedBox(
-                            badge = {
-                                if (notificationCount > 0) Badge { Text("$notificationCount") }
+            if (showTopBar) {
+                TopAppBar(
+                    title = stringResource(currentTab.labelRes),
+                    showNavigationIcon = false,
+                    actions = {
+                        IconButton(onClick = { onNavigateTo(Destination.Updates) }) {
+                            BadgedBox(
+                                badge = {
+                                    if (updateCount > 0) Badge { Text("$updateCount") }
+                                }
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_updates),
+                                    contentDescription = stringResource(R.string.title_updates)
+                                )
                             }
-                        ) {
+                        }
+                        IconButton(onClick = { onNavigateTo(Destination.Notifications) }) {
+                            BadgedBox(
+                                badge = {
+                                    if (notificationCount > 0) Badge { Text("$notificationCount") }
+                                }
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_notifications),
+                                    contentDescription = stringResource(
+                                        R.string.title_notifications
+                                    )
+                                )
+                            }
+                        }
+                        IconButton(onClick = { showMoreSheet = true }) {
                             Icon(
-                                painter = painterResource(R.drawable.ic_notifications),
-                                contentDescription = stringResource(R.string.title_notifications)
+                                painter = painterResource(R.drawable.ic_settings_account),
+                                contentDescription = stringResource(R.string.title_more)
                             )
                         }
                     }
-                    IconButton(onClick = { onNavigateTo(Destination.Downloads) }) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_download_manager),
-                            contentDescription = stringResource(R.string.title_download_manager)
-                        )
-                    }
-                    IconButton(onClick = { showMoreSheet = true }) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_settings_account),
-                            contentDescription = stringResource(R.string.title_more)
-                        )
-                    }
-                }
-            )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { onNavigateTo(Destination.Search) }) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_round_search),
-                    contentDescription = stringResource(R.string.action_search)
                 )
             }
         },
         bottomBar = {
-            NavigationBar {
-                MainTab.entries.forEachIndexed { index, tab ->
-                    NavigationBarItem(
-                        selected = pagerState.currentPage == index,
-                        onClick = {
-                            coroutineScope.launch { pagerState.animateScrollToPage(index) }
-                        },
-                        icon = {
-                            if (tab == MainTab.UPDATES && updateCount > 0) {
-                                BadgedBox(badge = { Badge { Text("$updateCount") } }) {
-                                    Icon(
-                                        painter = painterResource(tab.iconRes),
-                                        contentDescription = null
-                                    )
-                                }
-                            } else {
+            AnimatedVisibility(
+                visible = bottomBarVisible,
+                enter = slideInVertically(initialOffsetY = { it }),
+                exit = slideOutVertically(targetOffsetY = { it })
+            ) {
+                NavigationBar {
+                    MainTab.entries.forEachIndexed { index, tab ->
+                        NavigationBarItem(
+                            selected = pagerState.currentPage == index,
+                            onClick = {
+                                bottomBarVisible = bottomBarVisibility.reset()
+                                coroutineScope.launch { pagerState.animateScrollToPage(index) }
+                            },
+                            icon = {
                                 Icon(
                                     painter = painterResource(tab.iconRes),
                                     contentDescription = null
                                 )
-                            }
-                        },
-                        label = { Text(stringResource(tab.labelRes)) }
-                    )
+                            },
+                            label = { Text(stringResource(tab.labelRes)) }
+                        )
+                    }
                 }
             }
         }
     ) { paddingValues ->
-        Box(
-            modifier = Modifier
+        // Inner tab screens with their own Scaffold (Search/Downloads/Settings)
+        // handle their own top and system insets; only reserve the bottom bar
+        // space here so content isn't hidden behind it or padded twice.
+        val pageModifier = if (showTopBar) {
+            Modifier
                 .padding(paddingValues)
                 .consumeWindowInsets(paddingValues)
-                .fillMaxSize()
+        } else {
+            Modifier.padding(bottom = paddingValues.calculateBottomPadding())
+        }
+        Box(
+            modifier = pageModifier.fillMaxSize()
         ) {
             HorizontalPager(
                 state = pagerState,
@@ -249,91 +210,25 @@ fun MainScreen(
                 modifier = Modifier.fillMaxSize()
             ) { page ->
                 when (MainTab.entries[page]) {
+                    MainTab.GAMES -> AppsGamesScreen(
+                        pageType = 1,
+                        onNavigateTo = onNavigateTo
+                    )
                     MainTab.APPS -> AppsGamesScreen(
                         pageType = 0,
                         onNavigateTo = onNavigateTo
                     )
-                    MainTab.GAMES -> AppsGamesScreen(
-                        pageType = 1,
-                        onNavigateTo = ::handleNavigation
+                    MainTab.SEARCH -> SearchScreen()
+                    MainTab.DOWNLOADS -> DownloadsScreen(
+                        onNavigateTo = onNavigateTo,
+                        showNavigationIcon = false
                     )
-                    MainTab.UPDATES -> {
-                        UpdatesScreen(
-                            viewModel = updatesViewModel,
-                            onNavigateTo = ::handleNavigation,
-                            onRequestUpdate = { update ->
-                                if (warnPermissions && update.newPermissions.isNotEmpty()) {
-                                    permissionWarning = update
-                                } else {
-                                    performUpdate(update)
-                                }
-                            },
-                            onRequestUpdateAll = { selectedUpdates ->
-                                val needsObb = selectedUpdates.any {
-                                    it.fileList.requiresObbDir()
-                                }
-                                if (needsObb &&
-                                    !isGranted(context, PermissionType.STORAGE_MANAGER)
-                                ) {
-                                    onNavigateTo(
-                                        Destination.PermissionRationale(
-                                            setOf(PermissionType.STORAGE_MANAGER)
-                                        )
-                                    )
-                                } else {
-                                    val (heldBack, toUpdate) = selectedUpdates.partition {
-                                        warnPermissions && it.newPermissions.isNotEmpty()
-                                    }
-                                    if (heldBack.isNotEmpty()) {
-                                        context.toast(
-                                            resources.getQuantityString(
-                                                R.plurals.updates_skipped_new_permissions,
-                                                heldBack.size,
-                                                heldBack.size
-                                            )
-                                        )
-                                    }
-                                    updatesViewModel.downloadAll(toUpdate)
-                                }
-                            },
-                            onCancelUpdate = { packageName ->
-                                updatesViewModel.cancelDownload(packageName)
-                            },
-                            onCancelAll = { updatesViewModel.cancelAll() },
-                            onPauseUpdate = { packageName ->
-                                updatesViewModel.pauseDownload(packageName)
-                            },
-                            onResumeUpdate = { packageName ->
-                                updatesViewModel.resumeDownload(packageName)
-                            },
-                            onPauseAll = { updatesViewModel.pauseAll() },
-                            onResumeAll = { updatesViewModel.resumeAll() }
-                        )
-                    }
+                    MainTab.SETTINGS -> SettingsScreen(
+                        onNavigateTo = onNavigateTo,
+                        showNavigationIcon = false
+                    )
                 }
             }
         }
-    }
-
-    permissionWarning?.let { update ->
-        PermissionUpdateWarningDialog(
-            permissions = update.newPermissions,
-            onConfirm = {
-                permissionWarning = null
-                performUpdate(update)
-            },
-            onDismiss = { permissionWarning = null }
-        )
-    }
-
-    storageWarning?.let { requirement ->
-        InsufficientStorageDialog(
-            requirement = requirement,
-            onFreeUpSpace = {
-                storageWarning = null
-                StorageUtil.openFreeUpSpace(context)
-            },
-            onDismiss = { storageWarning = null }
-        )
     }
 }

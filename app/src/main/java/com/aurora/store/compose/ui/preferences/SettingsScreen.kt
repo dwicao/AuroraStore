@@ -27,16 +27,20 @@ import com.aurora.store.compose.preview.ThemePreviewProvider
 import com.aurora.store.data.model.PermissionType
 
 @Composable
-fun SettingsScreen(onNavigateTo: (Destination) -> Unit) {
-    ScreenContent(onNavigateTo = onNavigateTo)
+fun SettingsScreen(onNavigateTo: (Destination) -> Unit, showNavigationIcon: Boolean = true) {
+    ScreenContent(onNavigateTo = onNavigateTo, showNavigationIcon = showNavigationIcon)
 }
 
 @Composable
-private fun ScreenContent(onNavigateTo: (Destination) -> Unit = {}) {
+private fun ScreenContent(
+    onNavigateTo: (Destination) -> Unit = {},
+    showNavigationIcon: Boolean = true
+) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = stringResource(R.string.title_settings)
+                title = stringResource(R.string.title_settings),
+                showNavigationIcon = showNavigationIcon
             )
         }
     ) { paddingValues ->

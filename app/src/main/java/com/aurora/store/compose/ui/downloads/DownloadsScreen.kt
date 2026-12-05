@@ -64,6 +64,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 @Composable
 fun DownloadsScreen(
     onNavigateTo: (Destination) -> Unit,
+    showNavigationIcon: Boolean = true,
     viewModel: DownloadsViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
@@ -176,6 +177,7 @@ private fun ScreenContent(
         topBar = {
             TopAppBar(
                 title = stringResource(R.string.title_download_manager),
+                showNavigationIcon = showNavigationIcon,
                 actions = {
                     if (downloads.itemCount != 0) {
                         IconButton(onClick = { sortSheetVisible = true }) {

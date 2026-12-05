@@ -37,6 +37,7 @@ import com.aurora.extensions.setAppTheme
 import com.aurora.store.R
 import com.aurora.store.compose.composable.TopAppBar
 import com.aurora.store.compose.preview.ThemePreviewProvider
+import com.aurora.store.compose.ui.main.MainTabs
 import com.aurora.store.compose.ui.preferences.network.SingleChoiceDialog
 import com.aurora.store.util.Preferences
 import com.aurora.store.util.Preferences.PREFERENCE_DEFAULT_SELECTED_TAB
@@ -60,7 +61,7 @@ private fun ScreenContent() {
     }
     val tabEntries = stringArrayResource(R.array.pref_default_tab)
     var selectedTab by remember {
-        mutableIntStateOf(Preferences.getInteger(context, PREFERENCE_DEFAULT_SELECTED_TAB))
+        mutableIntStateOf(MainTabs.initialTab(context))
     }
     var forYou by remember {
         mutableStateOf(Preferences.getBoolean(context, PREFERENCE_FOR_YOU, true))

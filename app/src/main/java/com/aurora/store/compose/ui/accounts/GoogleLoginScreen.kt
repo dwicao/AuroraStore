@@ -38,9 +38,9 @@ import com.aurora.extensions.toast
 import com.aurora.gplayapi.session.TokenType
 import com.aurora.store.R
 import com.aurora.store.compose.navigation.Destination
+import com.aurora.store.compose.ui.main.MainTabs
 import com.aurora.store.data.model.AuthState
 import com.aurora.store.util.AC2DMUtil
-import com.aurora.store.util.Preferences
 import com.aurora.store.viewmodel.auth.AuthViewModel
 
 private const val EMBEDDED_SETUP_URL = "https://accounts.google.com/EmbeddedSetup"
@@ -104,9 +104,7 @@ fun GoogleLoginScreen(
         LaunchedEffect(authState) {
             when (authState) {
                 AuthState.SignedIn, AuthState.Valid -> onNavigateTo(
-                    Destination.Main(
-                        Preferences.getInteger(context, Preferences.PREFERENCE_DEFAULT_SELECTED_TAB)
-                    )
+                    Destination.Main(MainTabs.initialTab(context))
                 )
                 is AuthState.Failed -> onNavigateTo(Destination.Splash())
                 else -> Unit

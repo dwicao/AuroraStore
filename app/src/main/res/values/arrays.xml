@@ -73,9 +73,11 @@
     </string-array>
 
     <string-array name="pref_default_tab">
-        <item>@string/title_apps</item>
         <item>@string/title_games</item>
-        <item>@string/title_updates</item>
+        <item>@string/title_apps</item>
+        <item>@string/action_search</item>
+        <item>@string/title_download_manager</item>
+        <item>@string/title_settings</item>
     </string-array>
 
     <string-array name="filterRatingValues" translatable="false">

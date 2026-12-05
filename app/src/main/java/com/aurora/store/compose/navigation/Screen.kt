@@ -50,6 +50,9 @@ sealed class Screen : NavKey, Parcelable {
     data object Downloads : Screen()
 
     @Serializable
+    data object Updates : Screen()
+
+    @Serializable
     data object Notifications : Screen()
 
     @Serializable

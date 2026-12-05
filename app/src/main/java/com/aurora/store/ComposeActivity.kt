@@ -179,7 +179,8 @@ class ComposeActivity : FragmentActivity() {
         Screen.AppDetails::class.java,
         Screen.Main::class.java,
         Screen.DevProfile::class.java,
-        Screen.PublisherProfile::class.java
+        Screen.PublisherProfile::class.java,
+        Screen.Updates::class.java
     )
 
     private fun resolveStartDestination(): Screen {

@@ -52,9 +52,10 @@ object NotificationUtil {
     private const val SUMMARY_ID_INSTALLED = 1_000_001
     private const val SUMMARY_ID_FAILED = 1_000_002
 
-    // Index of the Updates tab in MainScreen's MainTab (APPS, GAMES, UPDATES).
-    // Update-related notifications land here.
-    private const val UPDATES_TAB_INDEX = 2
+    // Request code for the Updates deep-link PendingIntents below. Kept stable so
+    // a re-issued notification updates the existing PendingIntent instead of
+    // stacking a new one. Update-related notifications land on the Updates screen.
+    private const val UPDATES_REQUEST_CODE = 2
 
     // Successful installs are informational, so they expire on their own rather than
     // lingering. Failures are actionable and persist until handled.
@@ -428,7 +429,7 @@ object NotificationUtil {
             smallIcon = R.drawable.ic_aurora,
             titleRes = R.plurals.notification_installed_summary,
             timeoutMs = INSTALLED_TIMEOUT_MS,
-            contentIntent = getContentIntentForMain(context, initialTab = 2)
+            contentIntent = getContentIntentForUpdates(context)
         )
         refreshSummary(
             notificationManager = notificationManager,
@@ -439,7 +440,7 @@ object NotificationUtil {
             smallIcon = R.drawable.ic_download_fail,
             titleRes = R.plurals.notification_failed_summary,
             timeoutMs = null,
-            contentIntent = getContentIntentForMain(context, initialTab = 2)
+            contentIntent = getContentIntentForUpdates(context)
         )
     }
 
@@ -496,7 +497,7 @@ object NotificationUtil {
             .build()
 
     fun getUpdateNotification(context: Context, updatesList: List<Update>): Notification {
-        val contentIntent = getContentIntentForMain(context, initialTab = 2)
+        val contentIntent = getContentIntentForUpdates(context)
 
         return NotificationCompat.Builder(context, Constants.NOTIFICATION_CHANNEL_UPDATES)
             .setSmallIcon(R.drawable.ic_updates)
@@ -594,7 +595,7 @@ object NotificationUtil {
             .setContentTitle(context.getString(R.string.authentication_required_title))
             .setContentText(context.getString(R.string.authentication_required_update_check))
             .setAutoCancel(true)
-            .setContentIntent(getContentIntentForMain(context, initialTab = 2))
+            .setContentIntent(getContentIntentForUpdates(context))
             .setCategory(NotificationCompat.CATEGORY_ERROR)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
@@ -679,19 +680,19 @@ object NotificationUtil {
      */
     private fun getContentIntentForPackage(context: Context, packageName: String): PendingIntent? =
         if (packageName == context.packageName) {
-            getContentIntentForMain(context, initialTab = UPDATES_TAB_INDEX)
+            getContentIntentForUpdates(context)
         } else {
             getContentIntentForDetails(context, packageName)
         }
 
-    private fun getContentIntentForMain(context: Context, initialTab: Int): PendingIntent? {
+    private fun getContentIntentForUpdates(context: Context): PendingIntent? {
         val intent = Intent(context, ComposeActivity::class.java).apply {
-            putExtra(Screen.PARCEL_KEY, Screen.Main(initialTab) as android.os.Parcelable)
+            putExtra(Screen.PARCEL_KEY, Screen.Updates as android.os.Parcelable)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }
         return PendingIntentCompat.getActivity(
             context,
-            initialTab,
+            UPDATES_REQUEST_CODE,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT,
             false
