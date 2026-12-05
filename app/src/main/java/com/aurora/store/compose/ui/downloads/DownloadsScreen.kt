@@ -87,6 +87,7 @@ fun DownloadsScreen(
         sort = sort,
         onSortChange = { viewModel.updateSort(it) },
         onNavigateTo = onNavigateTo,
+        showNavigationIcon = showNavigationIcon,
         onCancelAll = { viewModel.cancelAll() },
         onPauseAll = { viewModel.pauseAll() },
         onResumeAll = { viewModel.resumeAll() },
@@ -110,6 +111,7 @@ fun DownloadsScreen(
 private fun ScreenContent(
     downloads: LazyPagingItems<Download> = emptyPagingItems(),
     sort: DownloadSort = DownloadSort(),
+    showNavigationIcon: Boolean = true,
     onSortChange: (DownloadSort) -> Unit = {},
     onNavigateTo: (Destination) -> Unit = {},
     onCancel: (packageName: String) -> Unit = {},
