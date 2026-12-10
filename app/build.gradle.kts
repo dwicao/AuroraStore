@@ -85,7 +85,7 @@ configure<ApplicationExtension> {
             version = release(37)
         }
 
-        versionCode = 85
+        versionCode = 86
         versionName = appVersionName
 
         testInstrumentationRunner = "com.aurora.store.HiltInstrumentationTestRunner"
