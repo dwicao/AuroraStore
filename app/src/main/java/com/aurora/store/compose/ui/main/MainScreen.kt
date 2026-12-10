@@ -190,14 +190,18 @@ fun MainScreen(
         }
     ) { paddingValues ->
         // Inner tab screens with their own Scaffold (Search/Downloads/Settings)
-        // handle their own top and system insets; only reserve the bottom bar
-        // space here so content isn't hidden behind it or padded twice.
+        // handle their own top insets; only reserve the bottom bar space here
+        // so content isn't hidden behind it, and consume the bottom inset so
+        // the inner Scaffolds don't add the system-bar inset a second time
+        // (that double count showed up as a blank strip above the bottom bar).
         val pageModifier = if (showTopBar) {
             Modifier
                 .padding(paddingValues)
                 .consumeWindowInsets(paddingValues)
         } else {
-            Modifier.padding(bottom = paddingValues.calculateBottomPadding())
+            Modifier
+                .padding(bottom = paddingValues.calculateBottomPadding())
+                .consumeWindowInsets(paddingValues)
         }
         Box(
             modifier = pageModifier.fillMaxSize()

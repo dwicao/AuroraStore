@@ -39,6 +39,28 @@ class MainTabsTest {
     }
 
     @Test
+    fun resolveMigratedDefaultTab_landsOnGamesByDefault() {
+        // Never stored a tab (never picked / fresh install): Games.
+        assertThat(MainTabs.resolveMigratedDefaultTab(false, false, 0))
+            .isEqualTo(MainTabs.GAMES)
+        // Already on the current layout: Games, whatever was auto-migrated to.
+        assertThat(MainTabs.resolveMigratedDefaultTab(true, true, MainTabs.APPS))
+            .isEqualTo(MainTabs.GAMES)
+        assertThat(MainTabs.resolveMigratedDefaultTab(true, true, MainTabs.SETTINGS))
+            .isEqualTo(MainTabs.GAMES)
+    }
+
+    @Test
+    fun resolveMigratedDefaultTab_keepsExplicitLegacyChoice() {
+        assertThat(MainTabs.resolveMigratedDefaultTab(false, true, 0))
+            .isEqualTo(MainTabs.APPS)
+        assertThat(MainTabs.resolveMigratedDefaultTab(false, true, 1))
+            .isEqualTo(MainTabs.GAMES)
+        assertThat(MainTabs.resolveMigratedDefaultTab(false, true, 2))
+            .isEqualTo(MainTabs.DOWNLOADS)
+    }
+
+    @Test
     fun coerceInitialTab_clampsOutOfRange() {
         assertThat(MainTabs.coerceInitialTab(-1)).isEqualTo(0)
         assertThat(MainTabs.coerceInitialTab(0)).isEqualTo(0)

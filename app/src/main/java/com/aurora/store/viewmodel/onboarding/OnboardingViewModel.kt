@@ -31,6 +31,7 @@ import com.aurora.store.util.PackageUtil
 import com.aurora.store.util.Preferences
 import com.aurora.store.util.Preferences.PREFERENCE_AUTO_DELETE
 import com.aurora.store.util.Preferences.PREFERENCE_DEFAULT_SELECTED_TAB
+import com.aurora.store.util.Preferences.PREFERENCE_DEFAULT_SELECTED_TAB_GAMES_DEFAULT
 import com.aurora.store.util.Preferences.PREFERENCE_DEFAULT_SELECTED_TAB_MIGRATED
 import com.aurora.store.util.Preferences.PREFERENCE_DISPENSER_URLS
 import com.aurora.store.util.Preferences.PREFERENCE_FILTER_AURORA_ONLY
@@ -131,6 +132,7 @@ class OnboardingViewModel @Inject constructor(
         // so mark the default tab as migrated to skip the legacy remap.
         save(PREFERENCE_DEFAULT_SELECTED_TAB, 0)
         save(PREFERENCE_DEFAULT_SELECTED_TAB_MIGRATED, true)
+        save(PREFERENCE_DEFAULT_SELECTED_TAB_GAMES_DEFAULT, true)
         save(PREFERENCE_FOR_YOU, true)
 
         /*Installer*/

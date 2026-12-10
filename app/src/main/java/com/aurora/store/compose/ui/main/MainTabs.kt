@@ -43,25 +43,54 @@ object MainTabs {
     fun coerceInitialTab(index: Int): Int = index.coerceIn(0, COUNT - 1)
 
     /**
+     * One-time resolution of the stored default tab:
+     * - legacy layout with an explicitly stored tab keeps its closest survivor
+     *   via [migrateLegacyTab];
+     * - never stored (never picked, or a fresh install that skipped onboarding)
+     *   lands on [GAMES];
+     * - already on the current layout lands on [GAMES]: the previous default
+     *   may just be the auto-migrated legacy default (indistinguishable from an
+     *   explicit pick), and Games is now the landing tab. This runs exactly
+     *   once, so a later pick in the UI preferences still sticks.
+     */
+    fun resolveMigratedDefaultTab(
+        alreadyMigratedToCurrentLayout: Boolean,
+        hasStoredTab: Boolean,
+        storedTab: Int
+    ): Int = when {
+        !alreadyMigratedToCurrentLayout && hasStoredTab -> migrateLegacyTab(storedTab)
+        else -> GAMES
+    }
+
+    /**
      * Returns the default tab to open, migrating a legacy stored value once.
      * Callers must invoke this from a one-shot effect (e.g. `remember`), not on
      * every recomposition.
      */
     fun initialTab(context: Context): Int {
-        val migrated = Preferences.getBoolean(
+        val gamesDefaultApplied = Preferences.getBoolean(
             context,
-            Preferences.PREFERENCE_DEFAULT_SELECTED_TAB_MIGRATED
+            Preferences.PREFERENCE_DEFAULT_SELECTED_TAB_GAMES_DEFAULT
         )
-        if (!migrated) {
-            // Default is the legacy index 0 (Apps): it feeds the legacy mapping
-            // below, preserving the old landing for users who never picked one.
+        if (!gamesDefaultApplied) {
+            val alreadyMigrated = Preferences.getBoolean(
+                context,
+                Preferences.PREFERENCE_DEFAULT_SELECTED_TAB_MIGRATED
+            )
+            val hasStoredTab = Preferences.getPrefs(context).contains(
+                Preferences.PREFERENCE_DEFAULT_SELECTED_TAB
+            )
             val stored = Preferences.getInteger(
                 context,
                 Preferences.PREFERENCE_DEFAULT_SELECTED_TAB,
-                0
+                GAMES
             )
-            context.save(Preferences.PREFERENCE_DEFAULT_SELECTED_TAB, migrateLegacyTab(stored))
+            context.save(
+                Preferences.PREFERENCE_DEFAULT_SELECTED_TAB,
+                resolveMigratedDefaultTab(alreadyMigrated, hasStoredTab, stored)
+            )
             context.save(Preferences.PREFERENCE_DEFAULT_SELECTED_TAB_MIGRATED, true)
+            context.save(Preferences.PREFERENCE_DEFAULT_SELECTED_TAB_GAMES_DEFAULT, true)
         }
         return coerceInitialTab(
             Preferences.getInteger(context, Preferences.PREFERENCE_DEFAULT_SELECTED_TAB, GAMES)
