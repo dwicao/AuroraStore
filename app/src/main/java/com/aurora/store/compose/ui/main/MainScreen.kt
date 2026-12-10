@@ -11,6 +11,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -191,9 +192,12 @@ fun MainScreen(
     ) { paddingValues ->
         // Inner tab screens with their own Scaffold (Search/Downloads/Settings)
         // handle their own top insets; only reserve the bottom bar space here
-        // so content isn't hidden behind it, and consume the bottom inset so
-        // the inner Scaffolds don't add the system-bar inset a second time
+        // so content isn't hidden behind it, and consume only the bottom inset
+        // so the inner Scaffolds don't add the system-bar inset a second time
         // (that double count showed up as a blank strip above the bottom bar).
+        // Consuming all of paddingValues would also consume the top inset —
+        // outer paddingValues.top is the status-bar inset even without a top
+        // bar here — leaving the inner top bars drawn under the status bar.
         val pageModifier = if (showTopBar) {
             Modifier
                 .padding(paddingValues)
@@ -201,7 +205,9 @@ fun MainScreen(
         } else {
             Modifier
                 .padding(bottom = paddingValues.calculateBottomPadding())
-                .consumeWindowInsets(paddingValues)
+                .consumeWindowInsets(
+                    PaddingValues(bottom = paddingValues.calculateBottomPadding())
+                )
         }
         Box(
             modifier = pageModifier.fillMaxSize()
