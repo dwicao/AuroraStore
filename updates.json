@@ -1,12 +1,12 @@
 {
-  "version_name": "4.8.21",
-  "version_code": "86",
-  "download_url": "https://github.com/dwicao/AuroraStore/releases/download/v4.8.21/app-vanilla-release.apk",
+  "version_name": "4.8.22",
+  "version_code": "87",
+  "download_url": "https://github.com/dwicao/AuroraStore/releases/download/v4.8.22/app-vanilla-release.apk",
   "icon_url": "",
   "sha1": "",
-  "sha256": "e2d61e258c296aea2836f82a2b92a349e9ab06a48d8ba5215b55537a857eb4fc",
-  "changelog": "**Full Changelog**: https://github.com/dwicao/AuroraStore/compare/v4.8.20...v4.8.21",
-  "size": "10021437",
+  "sha256": "6f5e3074788582ec5378c3b2626dc9a5273096baa2d5c4c048683214e1e8f93a",
+  "changelog": "**Full Changelog**: https://github.com/dwicao/AuroraStore/compare/v4.8.21...v4.8.22",
+  "size": "10021424",
   "last_commit": "",
   "updated_on": "",
   "timestamp": "0"
